@@ -1,16 +1,14 @@
 import React, { useRef, useState } from 'react';
-import { UploadCloud, FileText, Sparkles, AlertCircle } from 'lucide-react';
+import { UploadCloud, FileText, AlertCircle } from 'lucide-react';
 
 interface DropzoneProps {
   onFileSelected: (file: File) => void;
-  onLoadSample: () => void;
   isLoading: boolean;
   errorMessage?: string;
 }
 
 export const Dropzone: React.FC<DropzoneProps> = ({
   onFileSelected,
-  onLoadSample,
   isLoading,
   errorMessage,
 }) => {
@@ -89,16 +87,6 @@ export const Dropzone: React.FC<DropzoneProps> = ({
           >
             <FileText size={18} />
             <span>Pilih File PDF</span>
-          </button>
-
-          <button
-            type="button"
-            className="btn btn-outline-emerald"
-            onClick={onLoadSample}
-            disabled={isLoading}
-          >
-            <Sparkles size={18} />
-            <span>Coba Dokumen Contoh (Slip Gaji)</span>
           </button>
         </div>
       </div>

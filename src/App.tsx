@@ -14,7 +14,6 @@ import { detectFieldsFromPages } from './lib/naming/detectFields';
 import { generateOutputFileItems } from './lib/naming/template';
 import { splitPdfByRanges } from './lib/pdf/split';
 import { createZipFromPdfFiles, downloadBlob } from './lib/zip';
-import { createSamplePdfDocument } from './lib/pdf/sampleDoc';
 import { performOcrOnCanvas, terminateOcrWorker } from './lib/ocr/ocrService';
 import type {
   SourceDocument,
@@ -246,18 +245,6 @@ export const App: React.FC = () => {
     }
   };
 
-  const handleLoadSample = async () => {
-    try {
-      setIsLoading(true);
-      setLoadingMessage('Menyiapkan dokumen contoh (5 slip gaji)...');
-      const sample = await createSamplePdfDocument();
-      await processPdfBuffer(sample.arrayBuffer, sample.fileName, sample.arrayBuffer.byteLength);
-    } catch (err: any) {
-      setErrorMessage('Gagal memuat dokumen sampel.');
-      setIsLoading(false);
-    }
-  };
-
   const handleCustomNameChange = (rangeId: string, newName: string) => {
     setCustomNamesOverride((prev) => ({
       ...prev,
@@ -383,7 +370,6 @@ export const App: React.FC = () => {
       {!document && !isLoading && (
         <Dropzone
           onFileSelected={handleFileSelected}
-          onLoadSample={handleLoadSample}
           isLoading={isLoading}
           errorMessage={errorMessage}
         />
