@@ -1,9 +1,10 @@
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument, degrees } from 'pdf-lib';
 import type { PageRange } from '../../types';
 
 export async function splitPdfByRanges(
   srcArrayBuffer: ArrayBuffer,
   ranges: PageRange[],
+  pageRotations: Record<number, number> = {},
   onProgress?: (current: number, total: number) => void
 ): Promise<Map<string, Uint8Array>> {
   // Load the source PDF once using a safe slice copy
@@ -18,9 +19,14 @@ export async function splitPdfByRanges(
     const pageIndices = range.pages.map((p) => p - 1);
 
     const copiedPages = await subDoc.copyPages(srcDoc, pageIndices);
-    for (const page of copiedPages) {
+    copiedPages.forEach((page, idx) => {
+      const extraRotation = pageRotations[range.pages[idx]] || 0;
+      if (extraRotation !== 0) {
+        const nextRotation = (page.getRotation().angle + extraRotation) % 360;
+        page.setRotation(degrees(nextRotation));
+      }
       subDoc.addPage(page);
-    }
+    });
 
     const pdfBytes = await subDoc.save();
     results.set(range.id, pdfBytes);

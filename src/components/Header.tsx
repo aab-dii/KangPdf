@@ -1,24 +1,24 @@
 import React from 'react';
-import { Scissors, ShieldCheck } from 'lucide-react';
+import { Scissors } from 'lucide-react';
 
 export const Header: React.FC = () => {
   return (
     <header className="app-header">
-      <div className="logo-group">
-        <div className="logo-icon-wrapper">
-          <Scissors size={24} />
-        </div>
-        <div className="logo-text">
-          <h1>Kang PDF</h1>
-          <p>Pemisah & Penamaan Cerdas Dokumen</p>
-        </div>
-      </div>
+      <a href="#" className="brand-pill">
+        <span className="brand-icon">
+          <Scissors size={14} />
+        </span>
+        <span className="brand-name">Kang PDF</span>
+      </a>
 
-      <div className="header-badges">
-        <div className="privacy-badge">
-          <ShieldCheck size={16} />
-          <span>100% Client-Side (Data Aman di Browser)</span>
-        </div>
+      <nav className="header-nav">
+        <a href="#fitur-utama" className="nav-link">Fitur Utama</a>
+        <a href="#privasi" className="nav-link">Jaminan Privasi</a>
+      </nav>
+
+      <div className="privacy-badge">
+        <span className="privacy-dot" />
+        <span>100% Client-Side &bull; Data Aman di Browser</span>
       </div>
     </header>
   );

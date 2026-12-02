@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kang PDF — Pemisah & Penamaan Cerdas Dokumen</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            paper: '#FBF9F5',
+            cream: '#F4F0E8',
+            ink: '#18181B',
+            sunny: '#FACC15',
+            sunnysoft: '#FDE047',
+            mint: '#4ADE80',
+            periwinkle: '#93C5FD',
+            tealbox: '#5EEAD4',
+            coral: '#FB7185',
+          },
+          boxShadow: {
+            'brutal': '4px 4px 0px 0px #18181B',
+            'brutal-md': '5px 5px 0px 0px #18181B',
+            'brutal-lg': '6px 6px 0px 0px #18181B',
+            'brutal-btn': '3px 3px 0px 0px #18181B',
+            'brutal-sm': '2px 2px 0px 0px #18181B',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #F4F0E8;
+      color: #18181B;
+      background-image: radial-gradient(#18181B 0.75px, transparent 0.75px);
+      background-size: 24px 24px;
+    }
+    .brutal-btn {
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .brutal-btn:hover {
+      transform: translate(-2px, -2px);
+      box-shadow: 6px 6px 0px 0px #18181B;
+    }
+    .brutal-btn:active {
+      transform: translate(2px, 2px);
+      box-shadow: 1px 1px 0px 0px #18181B;
+    }
+    .dropzone-active {
+      background-color: #FEF9C3 !important;
+    }
+  </style>
+</head>
+<body class="min-h-screen py-5 px-4 sm:px-6 lg:px-8 flex flex-col items-center justify-center">
+
+  <!-- Main Browser/App Frame -->
+  <div class="w-full max-w-5xl bg-paper border-2 border-ink rounded-[24px] shadow-brutal-lg overflow-hidden relative">
+    
+    <!-- Top Navbar -->
+    <header class="px-6 sm:px-8 py-4 border-b-2 border-ink bg-white flex flex-wrap items-center justify-between gap-4">
+      <!-- Brand Pill -->
+      <a href="#" class="inline-flex items-center gap-2.5 bg-paper border-2 border-ink rounded-full px-3.5 py-1.5 shadow-brutal-sm hover:bg-sunny/30 transition-colors">
+        <span class="w-6 h-6 rounded-full bg-sunny border-[1.5px] border-ink flex items-center justify-center">
+          <svg class="w-3.5 h-3.5 text-ink" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/>
+            <line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/>
+            <line x1="8.12" y1="8.12" x2="12" y2="12"/>
+          </svg>
+        </span>
+        <span class="font-extrabold tracking-tight text-base">Kang PDF</span>
+      </a>
+
+      <!-- Center Nav Links -->
+      <nav class="hidden md:flex items-center gap-6 text-sm font-semibold text-zinc-700">
+        <a href="#cara-kerja" class="hover:text-ink underline-offset-4 hover:underline">Fitur Utama</a>
+        <a href="#privasi" class="hover:text-ink underline-offset-4 hover:underline">Jaminan Privasi</a>
+      </nav>
+
+      <!-- Privacy Status Badge -->
+      <div class="inline-flex items-center gap-2 bg-mint border-[1.5px] border-ink rounded-full px-3.5 py-1 text-xs font-mono font-bold shadow-brutal-sm">
+        <span class="w-2 h-2 rounded-full bg-ink animate-pulse"></span>
+        <span>100% Client-Side • Data Aman di Browser</span>
+      </div>
+    </header>
+
+    <!-- Main Workspace Content -->
+    <main class="p-6 sm:p-10">
+      
+      <!-- Hero & Dropzone Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+        
+        <!-- Left Copy Column -->
+        <div class="lg:col-span-5 space-y-5">
+          <div class="inline-block bg-periwinkle/35 border-[1.5px] border-ink rounded-lg px-2.5 py-1 text-xs font-mono font-bold">
+            ⚡ OCR & DETEKSI LABEL OTOMATIS
+          </div>
+
+          <h1 class="text-3xl sm:text-[38px] font-extrabold tracking-tight leading-[1.12] text-ink">
+            Pisah & Beri Nama File PDF <span class="bg-sunny px-1.5 border-b-4 border-ink inline-block mt-1">Secara Otomatis</span> dari Isinya
+          </h1>
+
+          <p class="text-zinc-700 text-sm sm:text-base leading-relaxed font-medium">
+            Mendukung dokumen digital maupun hasil scan / foto kamera (OCR). Kelompokkan halaman bebas (misal 1, 2, 5 jadi 1 file & sisanya file ke-2) dengan cepat.
+          </p>
+        </div>
+
+        <!-- Right Interactive Dropzone Card -->
+        <div class="lg:col-span-7 relative pt-3 sm:pt-0">
+          
+          <!-- Floating Sticker Top Right -->
+          <div class="hidden sm:inline-flex items-center gap-1.5 bg-periwinkle text-ink border-2 border-ink rounded-full px-3 py-1 text-xs font-mono font-bold shadow-brutal-sm absolute -top-3.5 right-6 z-10 rotate-2">
+            <span>Zero Upload Server</span>
+          </div>
+
+          <!-- Outer Solid Card with Hard Shadow -->
+          <div id="dropzone" class="bg-white border-2 border-ink rounded-2xl p-4 sm:p-5 shadow-brutal-md transition-colors relative">
+            <input type="file" id="fileInput" accept="application/pdf" class="hidden" onchange="handleFileSelect(event)" />
+            
+            <!-- Dashed Inner Drop Area (Empty State) -->
+            <div id="emptyState" onclick="document.getElementById('fileInput').click()" class="border-2 border-dashed border-ink/60 hover:border-ink rounded-xl p-6 sm:p-8 text-center space-y-4 cursor-pointer transition-colors">
+              <div class="w-16 h-16 mx-auto bg-tealbox/40 border-2 border-ink rounded-2xl flex items-center justify-center shadow-brutal-sm">
+                <svg class="w-8 h-8 text-ink" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+                </svg>
+              </div>
+              
+              <div>
+                <h2 class="text-lg sm:text-xl font-extrabold text-ink">Tarik & Letakkan File PDF di Sini</h2>
+                <p class="text-xs sm:text-sm text-zinc-600 mt-1 font-medium">
+                  Atau klik area ini untuk memilih file PDF dari komputer Anda (Maks. 50 MB)
+                </p>
+              </div>
+
+              <!-- Single Primary Action Button -->
+              <div class="pt-1">
+                <button type="button" onclick="event.stopPropagation(); document.getElementById('fileInput').click()" class="brutal-btn bg-sunny border-2 border-ink rounded-xl px-6 py-3 font-extrabold text-sm inline-flex items-center gap-2 shadow-brutal-btn cursor-pointer">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/>
+                  </svg>
+                  Pilih File PDF
+                </button>
+              </div>
+            </div>
+
+            <!-- State 2: Real Client-Side File Workspace -->
+            <div id="workspaceState" class="hidden space-y-4 p-2">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-ink pb-3">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span class="bg-coral border-[1.5px] border-ink text-xs font-mono font-bold px-2 py-0.5 rounded shrink-0">PDF</span>
+                  <div class="min-w-0">
+                    <p id="loadedFileName" class="font-bold text-sm truncate max-w-[200px] sm:max-w-[280px]"></p>
+                    <p id="loadedFileSize" class="text-[11px] font-mono text-zinc-500"></p>
+                  </div>
+                </div>
+                <button type="button" onclick="resetWorkspace()" class="text-xs font-mono font-bold bg-paper border-[1.5px] border-ink px-2.5 py-1 rounded-lg hover:bg-coral/30 cursor-pointer shrink-0">
+                  ✕ Ganti File
+                </button>
+              </div>
+
+              <!-- Split Mode Selector -->
+              <div class="space-y-2.5">
+                <label class="block text-xs font-mono font-bold text-zinc-700">PILIH MODE PEMISAHAN & PENAMAAN:</label>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <button type="button" onclick="selectSplitMode('per-page', this)" class="mode-btn bg-sunny border-2 border-ink rounded-xl p-2.5 text-left text-xs font-bold shadow-brutal-sm cursor-pointer">
+                    <span class="block font-mono text-[10px] text-zinc-700">MODE 01</span>
+                    Pisah per Halaman
+                  </button>
+                  <button type="button" onclick="selectSplitMode('custom-range', this)" class="mode-btn bg-paper border-2 border-ink rounded-xl p-2.5 text-left text-xs font-bold hover:bg-cream cursor-pointer">
+                    <span class="block font-mono text-[10px] text-zinc-500">MODE 02</span>
+                    Rentang Kustom
+                  </button>
+                  <button type="button" onclick="selectSplitMode('smart-label', this)" class="mode-btn bg-paper border-2 border-ink rounded-xl p-2.5 text-left text-xs font-bold hover:bg-cream cursor-pointer">
+                    <span class="block font-mono text-[10px] text-zinc-500">MODE 03</span>
+                    Deteksi Label Teks
+                  </button>
+                </div>
+              </div>
+
+              <!-- Dynamic Mode Configuration Input -->
+              <div id="modeConfigBox" class="bg-paper border-[1.5px] border-ink rounded-xl p-3 text-xs space-y-2">
+                <p id="modeDescription" class="font-medium text-zinc-700">Setiap halaman pada file PDF akan diekstrak menjadi file terpisah secara lokal di browser.</p>
+                <input id="modeInput" type="text" placeholder="Contoh: 1, 2, 5 atau 3 halaman/file" class="hidden w-full bg-white border-[1.5px] border-ink rounded-lg px-3 py-1.5 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-sunny" />
+              </div>
+
+              <!--Inline Status Banner -->
+              <div id="processStatus" class="hidden bg-mint/40 border-[1.5px] border-ink rounded-xl px-3 py-2 text-xs font-mono font-bold text-ink">
+                ✓ Berkas siap diproses di memori browser (0 KB dikirim ke server).
+              </div>
+
+              <div class="pt-1 flex items-center justify-between gap-2">
+                <span class="text-[11px] font-mono text-emerald-700 font-bold">● Diproses 100% di RAM</span>
+                <button type="button" onclick="triggerLocalProcess()" class="brutal-btn bg-mint border-2 border-ink rounded-xl px-4 py-2 text-xs font-extrabold shadow-brutal-sm cursor-pointer">
+                  ⚙ Proses PDF Sekarang
+                </button>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+
+      <!-- Divider Section Title -->
+      <div id="cara-kerja" class="mt-12 pt-8 border-t-2 border-ink/15">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-6">
+          <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight text-ink">
+            Bukan sekadar pemotong PDF biasa
+          </h2>
+          <span class="text-xs font-mono font-semibold text-zinc-600">Dirancang untuk administrasi & dokumen sensitif</span>
+        </div>
+
+        <!-- 3 Tactile Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+          
+          <!-- Card 1 -->
+          <div class="bg-white border-2 border-ink rounded-2xl p-5 shadow-brutal flex flex-col justify-between">
+            <div>
+              <div class="w-12 h-10 bg-periwinkle border-2 border-ink rounded-xl flex items-center justify-center shadow-brutal-sm mb-4">
+                <svg class="w-5 h-5 text-ink" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+                  <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/>
+                </svg>
+              </div>
+              <h3 class="font-extrabold text-base text-ink mb-1.5">Deteksi Label Otomatis</h3>
+              <p class="text-xs sm:text-sm text-zinc-600 leading-relaxed">
+                Mendeteksi label seperti <code class="bg-paper border border-ink/30 px-1 rounded font-mono text-xs">Nama:</code>, <code class="bg-paper border border-ink/30 px-1 rounded font-mono text-xs">NIK:</code>, atau nomor faktur secara cerdas dari isi teks halaman.
+              </p>
+            </div>
+            <div class="mt-4 pt-3 border-t border-zinc-200 text-xs font-mono font-bold text-ink">
+              01 / Smart Rename
+            </div>
+          </div>
+
+          <!-- Card 2 -->
+          <div class="bg-white border-2 border-ink rounded-2xl p-5 shadow-brutal flex flex-col justify-between">
+            <div>
+              <div class="w-12 h-10 bg-tealbox border-2 border-ink rounded-xl flex items-center justify-center shadow-brutal-sm mb-4">
+                <svg class="w-5 h-5 text-ink" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+                  <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>
+                </svg>
+              </div>
+              <h3 class="font-extrabold text-base text-ink mb-1.5">Mode Fleksibel</h3>
+              <p class="text-xs sm:text-sm text-zinc-600 leading-relaxed">
+                Pisahkan 1 halaman menjadi 1 file, atau bagi berdasarkan rentang halaman khusus (misal rapor 3 halaman/siswa).
+              </p>
+            </div>
+            <div class="mt-4 pt-3 border-t border-zinc-200 text-xs font-mono font-bold text-ink">
+              02 / Custom Range & OCR
+            </div>
+          </div>
+
+          <!-- Card 3 -->
+          <div id="privasi" class="bg-white border-2 border-ink rounded-2xl p-5 shadow-brutal flex flex-col justify-between">
+            <div>
+              <div class="w-12 h-10 bg-sunnysoft border-2 border-ink rounded-xl flex items-center justify-center shadow-brutal-sm mb-4">
+                <svg class="w-5 h-5 text-ink" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                </svg>
+              </div>
+              <h3 class="font-extrabold text-base text-ink mb-1.5">Privasi 100% Terjaga</h3>
+              <p class="text-xs sm:text-sm text-zinc-600 leading-relaxed">
+                Seluruh berkas diproses di RAM peramban Anda. Dokumen sensitif tidak pernah diunggah ke server manapun.
+              </p>
+            </div>
+            <div class="mt-4 pt-3 border-t border-zinc-200 text-xs font-mono font-bold text-ink">
+              03 / Offline-Capable
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="px-6 sm:px-8 py-4 bg-cream border-t-2 border-ink flex flex-col sm:flex-row items-center justify-between gap-2 text-xs font-mono text-zinc-700">
+      <span><strong>Kang PDF</strong> • Alat Dokumen Lokal Tanpa Server</span>
+      <span>Dibuat untuk kerja cepat & aman</span>
+    </footer>
+  </div>
+
+  <script>
+    const dropzone = document.getElementById('dropzone');
+    const emptyState = document.getElementById('emptyState');
+    const workspaceState = document.getElementById('workspaceState');
+    const loadedFileName = document.getElementById('loadedFileName');
+    const loadedFileSize = document.getElementById('loadedFileSize');
+    const modeDescription = document.getElementById('modeDescription');
+    const modeInput = document.getElementById('modeInput');
+    const processStatus = document.getElementById('processStatus');
+
+    ['dragenter', 'dragover'].forEach(eventName => {
+      dropzone.addEventListener(eventName, (e) => {
+        e.preventDefault();
+        dropzone.classList.add('dropzone-active');
+      });
+    });
+
+    ['dragleave', 'drop'].forEach(eventName => {
+      dropzone.addEventListener(eventName, (e) => {
+        e.preventDefault();
+        dropzone.classList.remove('dropzone-active');
+      });
+    });
+
+    dropzone.addEventListener('drop', (e) => {
+      const files = e.dataTransfer.files;
+      if (files.length > 0) {
+        activateWorkspace(files[0]);
+      }
+    });
+
+    function handleFileSelect(event) {
+      const files = event.target.files;
+      if (files.length > 0) {
+        activateWorkspace(files[0]);
+      }
+    }
+
+    function formatBytes(bytes) {
+      if (!bytes) return '0 B';
+      const k = 1024;
+      const sizes = ['B', 'KB', 'MB', 'GB'];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+    }
+
+    function activateWorkspace(file) {
+      loadedFileName.textContent = file.name;
+      loadedFileSize.textContent = formatBytes(file.size) + ' • Siap diproses di RAM browser';
+      emptyState.classList.add('hidden');
+      workspaceState.classList.remove('hidden');
+      processStatus.classList.add('hidden');
+    }
+
+    function selectSplitMode(mode, btnEl) {
+      document.querySelectorAll('.mode-btn').forEach(btn => {
+        btn.classList.remove('bg-sunny', 'shadow-brutal-sm');
+        btn.classList.add('bg-paper');
+      });
+      btnEl.classList.remove('bg-paper');
+      btnEl.classList.add('bg-sunny', 'shadow-brutal-sm');
+      processStatus.classList.add('hidden');
+
+      if (mode === 'per-page') {
+        modeDescription.textContent = 'Setiap halaman pada file PDF akan diekstrak menjadi file terpisah secara lokal di browser.';
+        modeInput.classList.add('hidden');
+      } else if (mode === 'custom-range') {
+        modeDescription.textContent = 'Masukkan nomor halaman bebas atau interval pemisahan halaman:';
+        modeInput.placeholder = 'Contoh: 1, 2, 5 atau 3 halaman/file';
+        modeInput.value = '';
+        modeInput.classList.remove('hidden');
+      } else if (mode === 'smart-label') {
+        modeDescription.textContent = 'Masukkan kata kunci label di dalam teks PDF untuk dijadikan nama file otomatis:';
+        modeInput.placeholder = 'Contoh: Nama:, NIK:, atau No. Faktur:';
+        modeInput.value = '';
+        modeInput.classList.remove('hidden');
+      }
+    }
+
+    function triggerLocalProcess() {
+      processStatus.classList.remove('hidden');
+    }
+
+    function resetWorkspace() {
+      document.getElementById('fileInput').value = '';
+      workspaceState.classList.add('hidden');
+      emptyState.classList.remove('hidden');
+      processStatus.classList.add('hidden');
+    }
+  </script>
+</body>
+</html>

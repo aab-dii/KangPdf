@@ -1,6 +1,11 @@
 import React, { useState, useMemo, useRef } from 'react';
 import { Header } from './components/Header';
 import { Dropzone } from './components/Dropzone';
+import { MergeWorkspace } from './components/MergeWorkspace';
+import { ConvertImagesWorkspace } from './components/ConvertImagesWorkspace';
+import { ExtractImagesWorkspace } from './components/ExtractImagesWorkspace';
+import { CompressWorkspace } from './components/CompressWorkspace';
+import { DocxWorkspace } from './components/DocxWorkspace';
 import { DocumentBar } from './components/DocumentBar';
 import { PageGrid } from './components/PageGrid';
 import { SplitConfigPanel } from './components/SplitConfigPanel';
@@ -13,6 +18,7 @@ import { parsePageRanges, generateEvenRanges } from './lib/pdf/ranges';
 import { detectFieldsFromPages } from './lib/naming/detectFields';
 import { generateOutputFileItems } from './lib/naming/template';
 import { splitPdfByRanges } from './lib/pdf/split';
+import { removePdfPages } from './lib/pdf/delete';
 import { createZipFromPdfFiles, downloadBlob } from './lib/zip';
 import { performOcrOnCanvas, terminateOcrWorker } from './lib/ocr/ocrService';
 import type {
@@ -24,20 +30,20 @@ import type {
   NamingConfig,
   OutputFileItem,
 } from './types';
-import { Sparkles, Loader2 } from 'lucide-react';
+import { Sparkles, Loader2, Tag, LayoutGrid, ShieldCheck, Scissors, Files, Image as ImageIcon, Images, Minimize2, FileText } from 'lucide-react';
 
 export const App: React.FC = () => {
-  // 1. Document & Page State
+  const [activeTool, setActiveTool] = useState<'split' | 'merge' | 'images' | 'extract' | 'compress' | 'docx'>('split');
+  const [pageRotations, setPageRotations] = useState<Record<number, number>>({});
+
   const [document, setDocument] = useState<SourceDocument | null>(null);
   const [pages, setPages] = useState<PageInfo[]>([]);
   const [detectedFields, setDetectedFields] = useState<DetectedField[]>([]);
   const pdfProxyRef = useRef<any>(null);
 
-  // 2. Splitting Configuration
   const [splitMode, setSplitMode] = useState<SplitModeType>('per_page');
   const [rangesInput, setRangesInput] = useState<string>('');
 
-  // 3. Naming Configuration
   const [namingConfig, setNamingConfig] = useState<NamingConfig>({
     selectedField: '',
     template: '{Nama}',
@@ -47,44 +53,38 @@ export const App: React.FC = () => {
   });
   const [customNamesOverride, setCustomNamesOverride] = useState<Record<string, string>>({});
 
-  // 4. Processing State
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [loadingMessage, setLoadingMessage] = useState<string>('');
   const [loadingProgress, setLoadingProgress] = useState<number>(0);
   const [errorMessage, setErrorMessage] = useState<string | undefined>();
 
-  // 5. OCR State
   const [isOcrRunning, setIsOcrRunning] = useState<boolean>(false);
   const [ocrProgressMessage, setOcrProgressMessage] = useState<string>('');
 
-  // 6. Output and Export State
   const [isSplitting, setIsSplitting] = useState<boolean>(false);
   const [splitProgress, setSplitProgress] = useState<number>(0);
   const [completedItems, setCompletedItems] = useState<OutputFileItem[]>([]);
   const [showResultModal, setShowResultModal] = useState<boolean>(false);
   const [isZipping, setIsZipping] = useState<boolean>(false);
+  const [removedPages, setRemovedPages] = useState<number[]>([]);
+  const [isExportingWithoutRemoved, setIsExportingWithoutRemoved] = useState<boolean>(false);
 
-  // Compute active ranges / groups based on mode
   const { parsedRanges, rangesError, uncoveredPages } = useMemo(() => {
     if (!document) {
       return { parsedRanges: [] as PageGroup[], rangesError: undefined, uncoveredPages: [] as number[] };
     }
-
     if (splitMode === 'per_page') {
-      const perPageRanges = generateEvenRanges(document.pageCount, 1);
+      const perPageRanges = generateEvenRanges(document.pageCount, 1, removedPages);
       return { parsedRanges: perPageRanges, rangesError: undefined, uncoveredPages: [] as number[] };
     }
-
-    // Custom ranges mode (supports arbitrary groups like 1, 2, 5 ; 3, 4, 6)
-    const parseResult = parsePageRanges(rangesInput, document.pageCount);
+    const parseResult = parsePageRanges(rangesInput, document.pageCount, removedPages);
     return {
       parsedRanges: parseResult.groups,
       rangesError: parseResult.error,
       uncoveredPages: parseResult.uncoveredPages,
     };
-  }, [document, splitMode, rangesInput]);
+  }, [document, splitMode, rangesInput, removedPages]);
 
-  // Compute live output files preview
   const outputPreviewItems = useMemo(() => {
     if (!document || parsedRanges.length === 0 || rangesError) {
       return [];
@@ -92,7 +92,6 @@ export const App: React.FC = () => {
     return generateOutputFileItems(parsedRanges, pages, namingConfig, customNamesOverride);
   }, [document, parsedRanges, pages, namingConfig, customNamesOverride, rangesError]);
 
-  // OCR Execution for scanned pages
   const runOcrOnPages = async (targetPages: PageInfo[], proxy: any) => {
     setIsOcrRunning(true);
     const updatedPages = [...targetPages];
@@ -106,28 +105,17 @@ export const App: React.FC = () => {
         if (!p.hasText || !p.isOcrDone) {
           completedCount++;
           setOcrProgressMessage(`Memindai OCR Hal ${p.pageNumber} (${completedCount}/${countToScan})...`);
-
           const pageProxy = await proxy.getPage(p.pageNumber);
           const canvas = await renderPageForOcr(pageProxy, 1400);
-
           const ocrText = await performOcrOnCanvas(canvas, (pct) => {
             setOcrProgressMessage(`OCR Hal ${p.pageNumber} (${pct}%)...`);
           });
-
-          updatedPages[i] = {
-            ...p,
-            ocrText,
-            isOcrDone: true,
-          };
+          updatedPages[i] = { ...p, ocrText, isOcrDone: true };
         }
       }
-
       setPages([...updatedPages]);
-
-      // Re-detect fields with OCR data
       const fields = detectFieldsFromPages(updatedPages);
       setDetectedFields(fields);
-
       if (fields.length > 0) {
         const topField = fields[0];
         setNamingConfig((prev) => ({
@@ -150,10 +138,11 @@ export const App: React.FC = () => {
     }
   };
 
-  // Handle PDF file loading & extraction
   const processPdfBuffer = async (arrayBuffer: ArrayBuffer, fileName: string, sizeBytes: number) => {
     setIsLoading(true);
     setErrorMessage(undefined);
+    setRemovedPages([]);
+    setPageRotations({});
     setLoadingProgress(10);
     setLoadingMessage('Membuka file PDF...');
 
@@ -168,13 +157,11 @@ export const App: React.FC = () => {
       for (let p = 1; p <= total; p++) {
         setLoadingMessage(`Mengekstrak teks & thumbnail halaman ${p} dari ${total}...`);
         setLoadingProgress(10 + Math.round((p / total) * 70));
-
         const pageProxy = await pdfProxy.getPage(p);
         const [text, thumb] = await Promise.all([
           extractTextFromPage(pageProxy),
           renderPageThumbnail(pageProxy),
         ]);
-
         loadedPages.push({
           pageNumber: p,
           thumbnailUrl: thumb.url,
@@ -186,8 +173,6 @@ export const App: React.FC = () => {
       }
 
       setPages(loadedPages);
-
-      // Detect fields from digital text
       setLoadingMessage('Menganalisis pola label penamaan otomatis...');
       const fields = detectFieldsFromPages(loadedPages);
       setDetectedFields(fields);
@@ -207,21 +192,17 @@ export const App: React.FC = () => {
         }));
       }
 
-      // Default custom range: "1, 2, 5 ; 3, 4, 6" example if total >= 6, else "1-2 ; 3"
       if (total >= 6) {
-        setRangesInput(`1, 2, 5 ; 3, 4, 6`);
+        setRangesInput('1, 2, 5 ; 3, 4, 6');
       } else if (total > 2) {
-        setRangesInput(`1, 2 ; 3`);
+        setRangesInput('1, 2 ; 3');
       } else {
-        setRangesInput(`1 ; 2`);
+        setRangesInput('1 ; 2');
       }
 
       setLoadingProgress(100);
-
-      // Cek apakah dokumen ini adalah scan foto tanpa teks sama sekali
       const nonTextPages = loadedPages.filter((p) => !p.hasText);
       if (nonTextPages.length === total) {
-        // Otomatis jalankan OCR jika 100% halaman adalah scan/foto!
         setTimeout(() => {
           runOcrOnPages(loadedPages, pdfProxy);
         }, 300);
@@ -246,45 +227,58 @@ export const App: React.FC = () => {
   };
 
   const handleCustomNameChange = (rangeId: string, newName: string) => {
-    setCustomNamesOverride((prev) => ({
-      ...prev,
-      [rangeId]: newName,
-    }));
+    setCustomNamesOverride((prev) => ({ ...prev, [rangeId]: newName }));
   };
 
-  // Execute PDF Splitting
-  const handleStartSplit = async () => {
-    if (!document || outputPreviewItems.length === 0 || rangesError) {
-      return;
-    }
+  const handleTogglePageRemoved = (pageNumber: number) => {
+    setRemovedPages((prev) =>
+      prev.includes(pageNumber) ? prev.filter((p) => p !== pageNumber) : [...prev, pageNumber]
+    );
+  };
 
+  const handleClearRemoved = () => setRemovedPages([]);
+
+  const handleRotatePage = (pageNumber: number) => {
+    setPageRotations((prev) => {
+      const current = prev[pageNumber] || 0;
+      return { ...prev, [pageNumber]: (current + 90) % 360 };
+    });
+  };
+
+  const handleExportWithoutRemoved = async () => {
+    if (!document || removedPages.length === 0) return;
+    setIsExportingWithoutRemoved(true);
+    try {
+      const bytes = await removePdfPages(document.arrayBuffer, removedPages, pageRotations);
+      const blob = new Blob([bytes as BlobPart], { type: 'application/pdf' });
+      const base = document.fileName.replace(/\.pdf$/i, '');
+      downloadBlob(blob, `${base}-tanpa-${removedPages.length}-halaman.pdf`);
+    } catch (e: any) {
+      alert(`Gagal membuat PDF bersih: ${e.message}`);
+    } finally {
+      setIsExportingWithoutRemoved(false);
+    }
+  };
+
+  const handleStartSplit = async () => {
+    if (!document || outputPreviewItems.length === 0 || rangesError) return;
     setIsSplitting(true);
     setSplitProgress(0);
-
     try {
-      // Split using pdf-lib supporting arbitrary page groups
       const splitByteMap = await splitPdfByRanges(
         document.arrayBuffer,
         parsedRanges,
-        (current, total) => {
-          setSplitProgress(Math.round((current / total) * 100));
-        }
+        pageRotations,
+        (current, total) => setSplitProgress(Math.round((current / total) * 100)),
       );
-
-      // Attach blobs to completed items
       const finalItems: OutputFileItem[] = outputPreviewItems.map((item) => {
         const bytes = splitByteMap.get(item.id);
         if (bytes) {
           const blob = new Blob([bytes as BlobPart], { type: 'application/pdf' });
-          return {
-            ...item,
-            pdfBlob: blob,
-            sizeBytes: blob.size,
-          };
+          return { ...item, pdfBlob: blob, sizeBytes: blob.size };
         }
         return item;
       });
-
       setCompletedItems(finalItems);
       setShowResultModal(true);
     } catch (error: any) {
@@ -295,16 +289,13 @@ export const App: React.FC = () => {
     }
   };
 
-  // Download all as ZIP
   const handleDownloadAllZip = async () => {
     if (completedItems.length === 0) return;
-
     setIsZipping(true);
     try {
       const zipFileName = document
         ? `${document.fileName.replace(/\.pdf$/i, '')}-terpisah.zip`
         : 'kang-pdf-hasil-pisah.zip';
-
       const zipBlob = await createZipFromPdfFiles(completedItems);
       downloadBlob(zipBlob, zipFileName);
     } catch (error: any) {
@@ -315,14 +306,12 @@ export const App: React.FC = () => {
     }
   };
 
-  // Full state reset
   const handleReset = () => {
     pages.forEach((p) => {
       if (p.thumbnailUrl && p.thumbnailUrl.startsWith('blob:')) {
         URL.revokeObjectURL(p.thumbnailUrl);
       }
     });
-
     terminateOcrWorker().catch(() => {});
     pdfProxyRef.current = null;
     setDocument(null);
@@ -330,130 +319,228 @@ export const App: React.FC = () => {
     setDetectedFields([]);
     setRangesInput('');
     setCustomNamesOverride({});
+    setRemovedPages([]);
+    setPageRotations({});
     setCompletedItems([]);
     setShowResultModal(false);
     setErrorMessage(undefined);
   };
 
   return (
-    <div className="app-container">
+    <div className="app-shell">
       <Header />
-
-      {/* Hero Welcome banner when no doc is loaded */}
-      {!document && !isLoading && (
-        <section className="hero-section">
-          <h2 className="hero-title">
-            Pisah & Beri Nama File PDF <br />
-            <span className="gradient-text">Secara Otomatis dari Isinya</span>
-          </h2>
-          <p className="hero-subtitle">
-            Mendukung dokumen digital maupun <strong>hasil scan / foto kamera (OCR)</strong>. 
-            Kelompokkan halaman bebas (misal <code>1, 2, 5</code> jadi 1 file & sisanya file ke-2) dengan cepat.
-          </p>
-        </section>
-      )}
-
-      {/* Loading overlay for initial document parsing */}
-      {isLoading && (
-        <div className="glass-card" style={{ maxWidth: 600, margin: '60px auto', textAlign: 'center', padding: 40 }}>
-          <Loader2 size={44} className="animate-spin" style={{ color: 'var(--primary)', margin: '0 auto 16px' }} />
-          <h3 style={{ fontSize: '1.2rem', fontWeight: 700, marginBottom: 8 }}>Memproses Dokumen</h3>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>{loadingMessage}</p>
-          <div className="progress-container">
-            <div className="progress-bar-fill" style={{ width: `${loadingProgress}%` }} />
-          </div>
-          <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{loadingProgress}%</span>
-        </div>
-      )}
-
-      {/* Step 1: Upload Dropzone */}
-      {!document && !isLoading && (
-        <Dropzone
-          onFileSelected={handleFileSelected}
-          isLoading={isLoading}
-          errorMessage={errorMessage}
-        />
-      )}
-
-      {/* When Document is Loaded */}
-      {document && !isLoading && (
-        <main>
-          {/* Document Summary Bar */}
-          <DocumentBar document={document} onReset={handleReset} />
-
-          {/* Page Thumbnails Carousel with OCR indicator */}
-          <PageGrid
-            pages={pages}
-            onRunOcrAll={handleManualRunOcr}
-            isOcrRunning={isOcrRunning}
-            ocrProgressMessage={ocrProgressMessage}
-          />
-
-          {/* Splitting and Naming Controls Grid */}
-          <div className="controls-grid" style={{ marginBottom: 32 }}>
-            <SplitConfigPanel
-              totalPages={document.pageCount}
-              mode={splitMode}
-              onModeChange={setSplitMode}
-              rangesInput={rangesInput}
-              onRangesInputChange={setRangesInput}
-              parsedRanges={parsedRanges}
-              rangesError={rangesError}
-              uncoveredPages={uncoveredPages}
-            />
-
-            <NamingPanel
-              fields={detectedFields}
-              config={namingConfig}
-              onConfigChange={setNamingConfig}
-              outputItems={outputPreviewItems}
-              customNamesOverride={customNamesOverride}
-              onCustomNameChange={handleCustomNameChange}
-            />
-          </div>
-
-          {/* Action Footer CTA */}
-          <div
-            className="glass-card"
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: 28,
-              textAlign: 'center',
-              border: '1px solid rgba(99, 102, 241, 0.3)',
-              background: 'radial-gradient(circle at 50% 50%, rgba(99, 102, 241, 0.1) 0%, rgba(17, 24, 39, 0.8) 100%)',
-            }}
+      <main className="app-main">
+        <div className="tool-switcher">
+          <button
+            type="button"
+            className={`tool-tab ${activeTool === 'split' ? 'active' : ''}`}
+            onClick={() => setActiveTool('split')}
+            disabled={isLoading || isSplitting}
           >
-            <button
-              type="button"
-              className="btn btn-primary btn-lg pulse-glow"
-              style={{ minWidth: 280 }}
-              disabled={isSplitting || Boolean(rangesError) || outputPreviewItems.length === 0}
-              onClick={handleStartSplit}
-            >
-              {isSplitting ? (
-                <>
-                  <Loader2 size={20} className="animate-spin" />
-                  <span>Memisahkan ({splitProgress}%)...</span>
-                </>
-              ) : (
-                <>
-                  <Sparkles size={20} />
-                  <span>Pisah & Beri Nama Sekarang ({outputPreviewItems.length} File)</span>
-                </>
-              )}
-            </button>
+            <Scissors size={16} />
+            <span>Pisah &amp; Beri Nama</span>
+          </button>
+          <button
+            type="button"
+            className={`tool-tab ${activeTool === 'merge' ? 'active' : ''}`}
+            onClick={() => setActiveTool('merge')}
+            disabled={isLoading || isSplitting}
+          >
+            <Files size={16} />
+            <span>Gabung PDF</span>
+          </button>
+          <button
+            type="button"
+            className={`tool-tab ${activeTool === 'images' ? 'active' : ''}`}
+            onClick={() => setActiveTool('images')}
+            disabled={isLoading || isSplitting}
+          >
+            <ImageIcon size={16} />
+            <span>PDF ke Gambar</span>
+          </button>
+          <button
+            type="button"
+            className={`tool-tab ${activeTool === 'extract' ? 'active' : ''}`}
+            onClick={() => setActiveTool('extract')}
+            disabled={isLoading || isSplitting}
+          >
+            <Images size={16} />
+            <span>Ekstrak Gambar</span>
+          </button>
+          <button
+            type="button"
+            className={`tool-tab ${activeTool === 'compress' ? 'active' : ''}`}
+            onClick={() => setActiveTool('compress')}
+            disabled={isLoading || isSplitting}
+          >
+            <Minimize2 size={16} />
+            <span>Kompres PDF</span>
+          </button>
+          <button
+            type="button"
+            className={`tool-tab ${activeTool === 'docx' ? 'active' : ''}`}
+            onClick={() => setActiveTool('docx')}
+            disabled={isLoading || isSplitting}
+          >
+            <FileText size={16} />
+            <span>PDF ke DOCX</span>
+          </button>
+        </div>
 
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: 10 }}>
-              Hasil langsung dapat diunduh sebagai file ZIP atau berkas PDF satuan
-            </span>
+        {activeTool === 'merge' && <MergeWorkspace />}
+        {activeTool === 'images' && <ConvertImagesWorkspace />}
+        {activeTool === 'extract' && <ExtractImagesWorkspace />}
+        {activeTool === 'compress' && <CompressWorkspace />}
+        {activeTool === 'docx' && <DocxWorkspace />}
+
+        {activeTool === 'split' && !document && !isLoading && (
+          <div className="hero-grid">
+            <section className="hero-copy">
+              <div className="ocr-badge">⚡ OCR &amp; DETEKSI LABEL OTOMATIS</div>
+              <h1 className="hero-title">
+                Pisah &amp; Beri Nama File PDF <span className="highlight">Secara Otomatis</span> dari Isinya
+              </h1>
+              <p className="hero-subtitle">
+                Mendukung dokumen digital maupun hasil scan / foto kamera (OCR). Kelompokkan halaman bebas (misal 1, 2, 5 jadi 1 file &amp; sisanya file ke-2) dengan cepat.
+              </p>
+            </section>
+            <Dropzone
+              onFileSelected={handleFileSelected}
+              isLoading={isLoading}
+              errorMessage={errorMessage}
+            />
           </div>
-        </main>
-      )}
+        )}
 
-      {/* Result Modal */}
+        {activeTool === 'split' && !document && !isLoading && (
+          <section className="features-section" id="fitur-utama">
+            <div className="features-header">
+              <h2 className="features-title">Bukan sekadar pemotong PDF biasa</h2>
+              <span className="features-subtitle">Dirancang untuk administrasi &amp; dokumen sensitif</span>
+            </div>
+            <div className="features-grid">
+              <div className="feature-card">
+                <div>
+                  <div className="feature-icon" style={{ background: 'var(--periwinkle)' }}>
+                    <Tag size={20} />
+                  </div>
+                  <h3>Deteksi Label Otomatis</h3>
+                  <p>
+                    Mendeteksi label seperti <code>Nama:</code>, <code>NIK:</code>, atau nomor faktur secara cerdas dari isi teks halaman.
+                  </p>
+                </div>
+                <div className="feature-index">01 / Smart Rename</div>
+              </div>
+              <div className="feature-card">
+                <div>
+                  <div className="feature-icon" style={{ background: 'var(--tealbox)' }}>
+                    <LayoutGrid size={20} />
+                  </div>
+                  <h3>Mode Fleksibel</h3>
+                  <p>
+                    Pisahkan 1 halaman menjadi 1 file, atau bagi berdasarkan rentang halaman khusus (misal rapor 3 halaman/siswa).
+                  </p>
+                </div>
+                <div className="feature-index">02 / Custom Range &amp; OCR</div>
+              </div>
+              <div className="feature-card" id="privasi">
+                <div>
+                  <div className="feature-icon" style={{ background: 'var(--sunnysoft)' }}>
+                    <ShieldCheck size={20} />
+                  </div>
+                  <h3>Privasi 100% Terjaga</h3>
+                  <p>
+                    Seluruh berkas diproses di RAM peramban Anda. Dokumen sensitif tidak pernah diunggah ke server manapun.
+                  </p>
+                </div>
+                <div className="feature-index">03 / Offline-Capable</div>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {activeTool === 'split' && isLoading && (
+          <div className="panel-card" style={{ maxWidth: 600, margin: '60px auto', textAlign: 'center', padding: 40 }}>
+            <Loader2 size={44} className="animate-spin" style={{ color: 'var(--ink)', margin: '0 auto 16px' }} />
+            <h3 style={{ fontSize: '1.2rem', fontWeight: 800, marginBottom: 8 }}>Memproses Dokumen</h3>
+            <p style={{ color: '#52525b', fontSize: '0.9rem' }}>{loadingMessage}</p>
+            <div className="progress-container">
+              <div className="progress-bar-fill" style={{ width: `${loadingProgress}%` }} />
+            </div>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.78rem' }}>{loadingProgress}%</span>
+          </div>
+        )}
+
+        {activeTool === 'split' && document && !isLoading && (
+          <div>
+            <DocumentBar document={document} onReset={handleReset} />
+            <PageGrid
+              pages={pages}
+              onRunOcrAll={handleManualRunOcr}
+              isOcrRunning={isOcrRunning}
+              ocrProgressMessage={ocrProgressMessage}
+              removedPages={removedPages}
+              onTogglePageRemoved={handleTogglePageRemoved}
+              onClearRemoved={handleClearRemoved}
+              onExportWithoutRemoved={handleExportWithoutRemoved}
+              isExportingWithoutRemoved={isExportingWithoutRemoved}
+              pageRotations={pageRotations}
+              onRotatePage={handleRotatePage}
+            />
+            <div className="controls-grid" style={{ marginBottom: 32 }}>
+              <SplitConfigPanel
+                totalPages={document.pageCount}
+                mode={splitMode}
+                onModeChange={setSplitMode}
+                rangesInput={rangesInput}
+                onRangesInputChange={setRangesInput}
+                parsedRanges={parsedRanges}
+                rangesError={rangesError}
+                uncoveredPages={uncoveredPages}
+                removedPages={removedPages}
+              />
+              <NamingPanel
+                fields={detectedFields}
+                config={namingConfig}
+                onConfigChange={setNamingConfig}
+                outputItems={outputPreviewItems}
+                customNamesOverride={customNamesOverride}
+                onCustomNameChange={handleCustomNameChange}
+              />
+            </div>
+            <div className="panel-card action-card">
+              <button
+                type="button"
+                className="brutal-btn btn-mint"
+                style={{ minWidth: 280, padding: 14, fontSize: '0.875rem' }}
+                disabled={isSplitting || Boolean(rangesError) || outputPreviewItems.length === 0}
+                onClick={handleStartSplit}
+              >
+                {isSplitting ? (
+                  <>
+                    <Loader2 size={20} className="animate-spin" />
+                    <span>Memisahkan ({splitProgress}%)...</span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles size={20} />
+                    <span>Pisah &amp; Beri Nama Sekarang ({outputPreviewItems.length} File)</span>
+                  </>
+                )}
+              </button>
+              <span className="action-note">
+                Hasil langsung dapat diunduh sebagai file ZIP atau berkas PDF satuan
+              </span>
+            </div>
+          </div>
+        )}
+      </main>
+
+      <footer className="app-footer">
+        <span><strong>Kang PDF</strong> &bull; Alat Dokumen Lokal Tanpa Server</span>
+        <span>Dibuat untuk kerja cepat &amp; aman</span>
+      </footer>
+
       {showResultModal && (
         <ResultModal
           items={completedItems}

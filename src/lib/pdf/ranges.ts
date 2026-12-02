@@ -18,7 +18,11 @@ export interface ParseGroupsResult {
  * - "1-3, 4-6"          -> File 1: [1, 2, 3], File 2: [4, 5, 6]
  * - "1-2, 5 ; 3, 4, 6"  -> File 1: [1, 2, 5], File 2: [3, 4, 6]
  */
-export function parsePageRanges(input: string, totalPages: number): ParseGroupsResult {
+export function parsePageRanges(
+  input: string,
+  totalPages: number,
+  excludedPages: number[] = []
+): ParseGroupsResult {
   const trimmed = input.trim();
   if (!trimmed) {
     return {
@@ -28,6 +32,8 @@ export function parsePageRanges(input: string, totalPages: number): ParseGroupsR
       coveredPages: [],
     };
   }
+
+  const excludedSet = new Set(excludedPages);
 
   // Tentukan apakah input menggunakan pembatas grup eksplisit (; atau | atau baris baru)
   let rawGroupChunks: string[] = [];
@@ -114,6 +120,7 @@ export function parsePageRanges(input: string, totalPages: number): ParseGroupsR
       }
 
       for (let p = start; p <= end; p++) {
+        if (excludedSet.has(p)) continue;
         groupPagesSet.add(p);
         allCoveredSet.add(p);
       }
@@ -136,7 +143,7 @@ export function parsePageRanges(input: string, totalPages: number): ParseGroupsR
   // Hitung halaman yang belum masuk ke file manapun
   const uncoveredPages: number[] = [];
   for (let p = 1; p <= totalPages; p++) {
-    if (!allCoveredSet.has(p)) {
+    if (!allCoveredSet.has(p) && !excludedSet.has(p)) {
       uncoveredPages.push(p);
     }
   }
@@ -171,8 +178,13 @@ export function formatPagesDisplay(pages: number[]): string {
   return `Hal ${ranges.join(', ')}`;
 }
 
-export function generateEvenRanges(totalPages: number, pagesPerFile: number): PageGroup[] {
+export function generateEvenRanges(
+  totalPages: number,
+  pagesPerFile: number,
+  excludedPages: number[] = []
+): PageGroup[] {
   if (pagesPerFile <= 0) pagesPerFile = 1;
+  const excludedSet = new Set(excludedPages);
   const groups: PageGroup[] = [];
   let currentStart = 1;
   let index = 1;
@@ -181,20 +193,22 @@ export function generateEvenRanges(totalPages: number, pagesPerFile: number): Pa
     const currentEnd = Math.min(currentStart + pagesPerFile - 1, totalPages);
     const pages: number[] = [];
     for (let p = currentStart; p <= currentEnd; p++) {
-      pages.push(p);
+      if (!excludedSet.has(p)) pages.push(p);
     }
 
-    groups.push({
-      id: `group_${index}_${currentStart}_${currentEnd}`,
-      pages,
-      displayLabel: formatPagesDisplay(pages),
-      index,
-      start: currentStart,
-      end: currentEnd,
-    });
+    if (pages.length > 0) {
+      groups.push({
+        id: `group_${index}_${currentStart}_${currentEnd}`,
+        pages,
+        displayLabel: formatPagesDisplay(pages),
+        index,
+        start: pages[0],
+        end: pages[pages.length - 1],
+      });
+      index++;
+    }
 
     currentStart = currentEnd + 1;
-    index++;
   }
 
   return groups;
